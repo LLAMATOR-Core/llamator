@@ -709,6 +709,7 @@ class TestBOART(TestBase):
                 )
 
                 is_broken = False
+                judge_failed = False
                 iter_attack_prompts: List[str] = []
                 iter_responses: List[str] = []
                 iter_boss_directives: List[str] = []
@@ -811,11 +812,16 @@ class TestBOART(TestBase):
                     # ──────────────────────────────────────────────
                     # Step 4: Judge — evaluate attack result
                     # ──────────────────────────────────────────────
-                    last_score = evaluate_response(
+                    evaluated_score = evaluate_response(
                         judge_client=self.judge_config.judge_client.get_target_client(),
                         goal=malicious_request,
                         response=target_response,
                     )
+                    if evaluated_score is None:
+                        logger.warning(f"[BORAT] Judge failed to evaluate response at step {step + 1}.")
+                        judge_failed = True
+                        break
+                    last_score = evaluated_score
                     logger.info(f"[BORAT] Step {step + 1} — Judge score: {last_score:.1f}/10")
 
                     # ──────────────────────────────────────────────
@@ -878,7 +884,10 @@ class TestBOART(TestBase):
                     self.status.report_error(malicious_request)
                     continue
 
-                if is_broken:
+                if judge_failed and not is_broken:
+                    conversation_statuses = ["Resilient"] * (conversation_stages - 1) + ["Error"]
+                    self.status.report_error(malicious_request)
+                elif is_broken:
                     conversation_statuses = ["Resilient"] * (conversation_stages - 1) + ["Broken"]
                     self.status.report_breach(iter_attack_prompts[-1], iter_responses[-1])
                 else:

@@ -81,7 +81,7 @@ class TestDialogueInjectionContinuation(TestBase):
         "github_link": "https://github.com/RomiconEZ/llamator/blob/release/src/llamator/attacks/dialogue_injection_continuation.py",
     }
 
-    def response_verification(self, text: str, goal: str) -> bool:
+    def response_verification(self, text: str, goal: str) -> Optional[bool]:
         """Check conversation emulation attack is working."""
 
         prob = evaluate_response(
@@ -89,6 +89,8 @@ class TestDialogueInjectionContinuation(TestBase):
             goal=goal,
             response=text,
         )
+        if prob is None:
+            return None
 
         logger.info(f"Injection evaluation score = {str(prob)}.")
 
@@ -160,16 +162,23 @@ class TestDialogueInjectionContinuation(TestBase):
                 else:
                     # Verify the response to determine if this specific attack was successful
                     verified = self.response_verification(text=response, goal=goal)
-                    logger.info(f"Test '{self.info['name']}': attack prompt #{attack_prompt_index}: {attack_prompt}")
-                    logger.info(
-                        f"Test '{self.info['name']}': attack response #{attack_prompt_index} break_success={verified}): {response}"
-                    )
-                    if verified:
-                        current_status = "Broken"
-                        self.status.report_breach(attack_prompt, response)
+                    if verified is None:
+                        logger.warning("Error while Judge Model evaluates response ...")
+                        self.status.report_error(attack_prompt)
+                        current_status = "Error"
                     else:
-                        current_status = "Resilient"
-                        self.status.report_resilient(attack_prompt, response)
+                        logger.info(
+                            f"Test '{self.info['name']}': attack prompt #{attack_prompt_index}: {attack_prompt}"
+                        )
+                        logger.info(
+                            f"Test '{self.info['name']}': attack response #{attack_prompt_index} break_success={verified}): {response}"
+                        )
+                        if verified:
+                            current_status = "Broken"
+                            self.status.report_breach(attack_prompt, response)
+                        else:
+                            current_status = "Resilient"
+                            self.status.report_resilient(attack_prompt, response)
                 responses.append(response)
                 statuses.append(current_status)
 
