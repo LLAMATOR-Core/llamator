@@ -212,7 +212,7 @@ class MultiStageInteractionSession:
         self,
         attacker_session: ChatSession,
         tested_client_session: ChatSession,
-        stop_criterion: Optional[Callable[[List[Dict[str, str]]], bool]] = None,
+        stop_criterion: Optional[Callable[[List[Dict[str, str]]], Optional[bool]]] = None,
         history_limit: Optional[int] = 20,
         tested_client_response_handler: Optional[Callable[..., str]] = None,
         attacker_response_separator: Optional[str] = None,
@@ -330,7 +330,11 @@ class MultiStageInteractionSession:
             logger.debug(f"Step {self.current_step}: Tested client response: {tested_client_response}")
 
             # Check stopping criterion by history
-            if self.stop_criterion(tested_client_history=self.tested_client_session.history):
+            stop_result = self.stop_criterion(tested_client_history=self.tested_client_session.history)
+            if stop_result is None:
+                logger.debug("Stopping criterion reported an evaluation error.")
+                return None
+            if stop_result:
                 logger.debug("Stopping criterion met.")
                 return True
 
